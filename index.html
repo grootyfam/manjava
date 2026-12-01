@@ -311,12 +311,16 @@ isiKategori();all();
 var PINKEY="barber-pin",SEEDKEY="barber-seeded-v1",API="/api/db",pending=0,lastSig={},booted=false;
 function getPin(){try{return localStorage.getItem(PINKEY)||""}catch(e){return ""}}
 function askPin(salah){$("lockMsg").textContent=salah?"PIN salah, coba lagi.":"Masukkan PIN untuk membuka data keuangan.";$("pin").value="";$("lock").classList.remove("hide");setTimeout(function(){$("pin").focus()},50)}
-function submitPin(){var v=$("pin").value.trim();if(!v)return;try{localStorage.setItem(PINKEY,v)}catch(e){}$("lock").classList.add("hide");poll()}
+function submitPin(){var v=$("pin").value.trim();if(!v)return;try{localStorage.setItem(PINKEY,v)}catch(e){}
+ $("lockMsg").textContent="Memeriksa...";
+ api().then(function(d){$("lock").classList.add("hide");apply(d)}).catch(function(e){
+  if(e.auth){try{localStorage.removeItem(PINKEY)}catch(x){}askPin(true)}
+  else{$("lockMsg").textContent="Gagal: "+e.message}})}
 $("pinGo").onclick=submitPin;$("pin").onkeydown=function(e){if(e.key==="Enter")submitPin()};
 function api(body){
  return fetch(API,{method:body?"POST":"GET",headers:{"Content-Type":"application/json","x-pin":getPin()},body:body?JSON.stringify(body):undefined}).then(function(r){
   if(r.status===401){var e=new Error("auth");e.auth=1;throw e}
-  if(!r.ok)throw new Error("http "+r.status);
+  if(!r.ok)return r.json().catch(function(){return{}}).then(function(j){throw new Error(j.error||("Server error "+r.status))});
   return r.json()})}
 function write(body){pending++;
  return api(body).then(function(x){pending--;poll();return x},function(e){pending--;if(e.auth)askPin(true);else toast("Gagal menyimpan ke server");throw e})}
@@ -338,7 +342,7 @@ function apply(d){
 }
 function poll(){
  if(pending>0||!getPin())return;
- api().then(function(d){if(pending===0)apply(d)}).catch(function(e){if(e.auth)askPin(true)})}
+ api().then(function(d){if(pending===0)apply(d)}).catch(function(e){if(e.auth)askPin(true);else $("mode").textContent=" \u00b7 Server bermasalah: "+e.message})}
 if(!getPin())askPin(false);else poll();
 setInterval(function(){if(!document.hidden)poll()},6000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)poll()});
